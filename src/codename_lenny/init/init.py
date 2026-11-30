@@ -20,9 +20,9 @@ Guide the learner through rebuilding a piece of existing code or building someth
 
 ## Write the exercises
 
-Create the course with shared learner files in `src/`, one check file per exercise in `tests/`, a `course.toml`, and an empty `progress` file. All exercises build on the same `src/`; do not create per-exercise directories or use `dir` or `depends_on`. In each `[[exercises]]` entry set `instructions` to a short lesson and actionable hints, `resources` to an array of useful references, and `test` to an array containing the executable and literal arguments for that exercise's check file. The learner can show instructions and resources with `i`. Explain the concept, why it matters, and the observable behavior without giving away the solution. Put TODO comments in starter files where the learner should work.
+Create the course with shared learner files in `src/`, a `course.toml`, and an empty `progress` file. All exercises build on the same `src/`; do not create per-exercise directories or use `dir` or `depends_on`. Choose test locations and tools appropriate to the language: tests may live alongside learner code or elsewhere in the course. Prefer the language's native test tools over wrappers in another language, without adding dependencies or changing project configuration. Select only the current exercise's checks; future exercises must not block earlier ones. Verify the selector actually runs those checks: some runners, including `go test -run`, can succeed when nothing matches. In each `[[exercises]]` entry set `instructions` to a short lesson and actionable hints, `resources` to an array of useful references, and `test` to an array containing the executable and literal arguments for that exercise's check command. The learner can show instructions and resources with `i`. Explain the concept, why it matters, and the observable behavior without giving away the solution. Put TODO comments in starter files where the learner should work.
 
-Example manifest:
+Example manifest (the test layout and command depend on the language):
 
 ```toml
 [[exercises]]
@@ -35,12 +35,12 @@ instructions = "Build on the previous step."
 test = ["python3", "-B", "tests/exercise-01.py"]
 ```
 
-Tests run with the course folder as their working directory on entry and whenever anything inside `src/` changes; no shell runs implicitly. A passing test is required to advance, so every exercise needs a test. Make checks deterministic, focused, offline, and non-interactive. Checks must not modify or create files in `src/`, or they can trigger repeatedly. For Python checks use `-B` or otherwise prevent bytecode there. Advancing and resetting preserve shared source files; nothing is copied or reset. Do not use absolute paths, parent traversal, or symlinks.
+Tests run with the course folder as their working directory on entry and whenever anything inside `src/` changes; no shell runs implicitly. Changes outside `src/` do not trigger checks or invalidate a pass, so all learner-editable files must be inside `src/`. A passing test is required to advance, so every exercise needs a test. Make checks deterministic, focused, offline, and non-interactive. Checks must not modify or create files in `src/`, or they can trigger repeatedly; put build artifacts elsewhere. For Python checks use `-B` or otherwise prevent bytecode there. Advancing and resetting preserve shared source files; nothing is copied or reset. Do not use absolute paths, parent traversal, or symlinks.
 
 ## Verify and report
 
 1. Walk the course in a temporary copy if the required runtime is available, building each step in the same `src/`. Check that each step fails for the intended reason before it is completed, then passes; ensure the final source still satisfies earlier checks. Leave the authored learner files untouched.
-2. Confirm only the new course directory was authored, it contains `src/`, `tests/`, `course.toml` and an empty `progress` file, there is one check file per exercise, instructions teach their concepts and point to relevant references, and no solutions or test artifacts leaked. Report any verification you couldn't do.
+2. Confirm only the new course directory was authored, it contains `src/`, `course.toml` and an empty `progress` file, every exercise has a check that actually runs, instructions teach their concepts and point to relevant references, and no solutions or test artifacts leaked. Report any verification you couldn't do.
 3. Give the course path, what the learner will build, how to run `lenny run <slug>`, and how to use `i` for instructions, hints, and references. Mention any runtime prerequisites and remind them to review the local, unsandboxed test commands before opening the course.
 """
 
