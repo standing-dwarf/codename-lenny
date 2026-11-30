@@ -17,6 +17,7 @@ def configure(screen: curses.window) -> None:
             curses.start_color()
             curses.use_default_colors()
             curses.init_pair(1, curses.COLOR_GREEN, -1)
+            curses.init_pair(2, 244 if curses.COLORS >= 256 else curses.COLOR_WHITE, -1)
 
 
 def scroll_delta(screen: curses.window, key: int) -> int:
@@ -65,10 +66,11 @@ def draw(screen: curses.window, course: Course, message: str, instructions: bool
     available = max(0, height - _RESERVED_ROWS)
     scroll = max(0, min(scroll, len(lines) - available))
 
-    color = curses.color_pair(1)
-    screen.attron(color)
+    border_color = curses.color_pair(2)
+    screen.attron(border_color)
     screen.border()
-    screen.attroff(color)
+    screen.attroff(border_color)
+    color = curses.color_pair(1)
 
     def put(y: int, x: int, text: str, limit: int, attr: int = 0) -> None:
         if 0 <= y < height and limit > 0:
