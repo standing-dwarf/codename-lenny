@@ -1,5 +1,7 @@
-.PHONY: build
+.PHONY: install test
 
-build:
-	mkdir -p $(HOME)/.local/bin
-	go build -o $(HOME)/.local/bin/lenny .
+install:
+	uv tool install --force --reinstall .
+
+test:
+	uv run python -m unittest discover -s tests
