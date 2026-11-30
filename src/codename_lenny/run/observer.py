@@ -1,18 +1,21 @@
 import asyncio
 import os
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 
 class Observer:
-    def __init__(self, directory: Path, command: list[str], update: Callable[[str], None]):
+    def __init__(self, directory: Path, command: list[str], update: Callable[[str], None]) -> None:
         self.directory = directory
         self.command = command
         self.update = update
         self.passed = False
         self.checked_snapshot = None
         self.process: asyncio.subprocess.Process | None = None
+
+    def current_test_passed(self) -> bool:
+        return self.passed and self.snapshot() == self.checked_snapshot
 
     def snapshot(self) -> dict[str, tuple[int, int, int, int]]:
         files = {}
@@ -68,7 +71,6 @@ class Observer:
             self.process = None
 
     async def run(self) -> None:
-        previous = None
         task = None
         try:
             while True:
@@ -81,13 +83,10 @@ class Observer:
                         task.cancel()
                         await asyncio.gather(task, return_exceptions=True)
                         task = None
-                    previous = None
                     self.update(f"Could not watch {self.directory}: {error}")
                 else:
-                    if current != previous:
+                    if current != self.checked_snapshot:
                         self.passed = False
-                        self.checked_snapshot = None
-                        previous = current
                         if task is not None:
                             task.cancel()
                             await asyncio.gather(task, return_exceptions=True)

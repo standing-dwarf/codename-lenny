@@ -4,16 +4,21 @@
 
 # codename-lenny
 
-Lenny is a language-agnostic CLI for learning concepts through small, incremental, verifiable exercises.
+Lenny is a language-agnostic CLI for learning concepts through small, incremental, verifiable exercises. It was inspired by [Rustlings](https://github.com/rust-lang/rustlings).
 
 ## Install
 
 Requires Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run `make install` to install Lenny as a uv tool. Ensure uv's executable directory is on `PATH` (`uv tool update-shell` can configure it).
 
-## Use
+## Create a course
 
-- `lenny init` creates `.lenny/` and installs the bundled skill in `.agents/skills/lenny-create/`. Re-running it replaces that skill.
-- `lenny run <slug>` opens `.lenny/<slug>/course.toml` in a terminal. Use `n` for next, `i` to toggle instructions and resources, `x` to reset progress, and `q` to quit. Use the arrow or page keys to scroll output.
+1. Run `lenny init` in your project directory. This creates `.lenny/` and installs the bundled `lenny-create` skill at `.agents/skills/lenny-create/SKILL.md`. Re-running it replaces that skill.
+2. Start a coding agent that supports skills from `.agents/skills/` in the same project. Use `lenny-create` to make a course, for instance: “Teach me how to rewrite this component in python,” or “Teach me how to create an http server in golanf”. Give it your experience level and learning goal for a more relevant course. If your agent does not discover the skill automatically, point it to `.agents/skills/lenny-create/SKILL.md`.
+3. The agent creates a new `.lenny/<slug>/` course and tells you its slug and any runtime prerequisites. Review the course's test commands before running it: they execute locally without a sandbox.
+
+## Run a course
+
+- Run `lenny run <slug>` from the project directory to open `.lenny/<slug>/course.toml` in a terminal. Edit the course's shared files in `.lenny/<slug>/src/` as you work. Use `n` for next, `i` to toggle instructions and resources, `x` to reset progress, and `q` to quit. Use the arrow or page keys to scroll output.
 - A course contains shared learner files in `src/`, one check file per exercise in `tests/`, `course.toml`, and `progress`. Each exercise's `test` is a command array, such as `test = ["python3", "-B", "tests/exercise-00.py"]`.
 - Lenny runs the current exercise's `test` command from the course directory on entry and whenever `src/` changes (checked every half second). Changes outside `src/` do not trigger checks. `n` advances only after the test passes; an exercise without a test cannot advance. Commands run without a sandbox and cannot accept terminal input; review them before opening a course. Checks should not modify `src/`, or they may trigger repeatedly.
 - Advancing and resetting preserve the shared `src/` files. Courses using the former per-exercise `dir` and `depends_on` format must be migrated to the shared layout; Lenny does not move or delete their files.
