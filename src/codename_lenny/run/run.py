@@ -2,9 +2,9 @@ import asyncio
 import curses
 import sys
 
-from codename_lenny.run import ui
 from codename_lenny.run.course import Course, CourseError
-from codename_lenny.run.observer import Observer
+from codename_lenny.run.teacher import Teacher
+from codename_lenny.run.terminal import Terminal
 
 
 def run(slug: str) -> int:
@@ -17,58 +17,75 @@ def run(slug: str) -> int:
         raise OSError(f"terminal error: {error}") from error
 
 
-def _change_exercise(course: Course, watcher: Observer, *, reset: bool) -> str | None:
-    """Save the new position, or return a message explaining why it didn't change."""
-    progress = 0 if reset else course.progress + 1
-    if progress >= len(course.exercises):
-        return "Already at the last exercise."
-    try:
-        if not reset and not watcher.current_test_passed():
-            return "Pass the current exercise test before continuing."
-        course.save_progress(progress)
-    except (OSError, CourseError) as error:
-        return str(error)
-    return None
-
-
 async def _interact(screen: curses.window, course: Course) -> int:
-    ui.configure(screen)
+    terminal = Terminal(screen, course)
+    terminal.configure()
     show_instructions = False
+    scroll = 0
+    message = ""
 
     def redraw() -> None:
         nonlocal scroll
-        scroll = ui.draw(screen, course, message, show_instructions, scroll)
+        scroll = terminal.draw(
+            message=message,
+            instructions=show_instructions,
+            scroll=scroll,
+        )
 
     def show_message(text: str) -> None:
         nonlocal message
         message = text
         redraw()
 
-    while True:
-        scroll = 0
-        message = ""
-        exercise = course.exercises[course.progress]
-        watcher = Observer(course.directory, exercise.test, show_message)
-        task = asyncio.create_task(watcher.run())
-        try:
-            redraw()
-            while True:
-                key = screen.getch()
-                if key == ord("q"):
-                    return 0
-                if key == ord("i"):
-                    show_instructions = not show_instructions
-                    scroll = 0
-                elif key in (ord("n"), ord("x")):
-                    error = _change_exercise(course, watcher, reset=key == ord("x"))
-                    if error is None:
-                        break
-                    message = error
-                else:
-                    scroll += ui.scroll_delta(screen, key)
-                if key != -1:
-                    redraw()
-                await asyncio.sleep(0.05)
-        finally:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+    teacher = Teacher(
+        course.directory, course.exercises[course.progress].test, show_message
+    )
+    task = asyncio.create_task(teacher.run())
+
+    async def stop_teacher() -> None:
+        task.cancel()
+        (result,) = await asyncio.gather(task, return_exceptions=True)
+        if isinstance(result, Exception):
+            raise OSError(f"exercise watcher failed: {result}") from result
+
+    try:
+        redraw()
+        while True:
+            if task.done():
+                error = task.exception()
+                if error is not None:
+                    raise OSError(f"exercise watcher failed: {error}") from error
+                raise OSError("exercise watcher stopped unexpectedly")
+            key = screen.getch()
+            if key == ord("q"):
+                return 0
+            if key == ord("i"):
+                show_instructions = not show_instructions
+                scroll = 0
+            elif key in (ord("n"), ord("x")):
+                progress = 0 if key == ord("x") else course.progress + 1
+                try:
+                    if progress >= len(course.exercises):
+                        message = "Already at the last exercise."
+                    elif key == ord("n") and not teacher.current_test_passed():
+                        message = "Pass the current exercise test before continuing."
+                    else:
+                        course.save_progress(progress)
+                        await stop_teacher()
+                        teacher = Teacher(
+                            course.directory,
+                            course.exercises[progress].test,
+                            show_message,
+                        )
+                        task = asyncio.create_task(teacher.run())
+                        scroll = 0
+                        message = ""
+                except (OSError, CourseError) as error:
+                    message = str(error)
+            else:
+                scroll += terminal.scroll_delta(key)
+            if key != -1:
+                redraw()
+            await asyncio.sleep(0.05)
+    finally:
+        await stop_teacher()

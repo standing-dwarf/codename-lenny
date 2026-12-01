@@ -3,8 +3,8 @@ import sys
 from pathlib import Path
 
 from codename_lenny.init.init import init
-from codename_lenny.run.run import run
 from codename_lenny.run.course import CourseError
+from codename_lenny.run.run import run
 
 
 def main(argv: list[str] | None = None) -> int:

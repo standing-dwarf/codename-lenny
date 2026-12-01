@@ -1,0 +1,140 @@
+import curses
+import textwrap
+from contextlib import suppress
+
+from codename_lenny.run.course import Course
+from codename_lenny.run.exercise import Exercise
+
+_RESERVED_ROWS = 6  # Title and footer rows outside the scrolling body.
+
+
+class Terminal:
+    """Draw the course and translate scrolling keys into line offsets."""
+
+    def __init__(self, screen: curses.window, course: Course) -> None:
+        self.screen = screen
+        self.course = course
+
+    @staticmethod
+    def _body_lines(
+        message: str, exercise: Exercise, instructions: bool, width: int
+    ) -> list[str]:
+        sections = [message]
+        if instructions:
+            sections.append(f"Instructions\n{exercise.instructions}")
+            if exercise.resources:
+                resources = "\n".join(f"- {item}" for item in exercise.resources)
+                sections.append(f"Resources\n{resources}")
+        return Terminal._wrap_text("\n\n".join(sections), width)
+
+    @staticmethod
+    def _wrap_text(text: str, width: int) -> list[str]:
+        # Do not let test output send control characters to the terminal.
+        text = "".join(
+            char if char in "\n\t" or char.isprintable() else "�" for char in text
+        )
+        wrapper = textwrap.TextWrapper(
+            width, replace_whitespace=False, drop_whitespace=False
+        )
+        lines = []
+        for line in text.split("\n"):
+            lines.extend(wrapper.wrap(line.expandtabs()) or [""])
+        return lines
+
+    @staticmethod
+    def _progress_label(current: int, total: int, width: int) -> str:
+        bar_width = max(0, min(30, width - 24))
+        filled = bar_width * current // total
+        bar = "#" * filled + "-" * (bar_width - filled)
+        return f"Progress: [{bar}] {current}/{total}"
+
+    def configure(self) -> None:
+        self.screen.nodelay(True)
+        with suppress(curses.error):
+            curses.curs_set(0)
+        if curses.has_colors():
+            with suppress(curses.error):
+                curses.start_color()
+                curses.use_default_colors()
+                curses.init_pair(1, curses.COLOR_GREEN, -1)
+                color = 244 if curses.COLORS >= 256 else curses.COLOR_WHITE
+                curses.init_pair(2, color, -1)
+
+    def scroll_delta(self, key: int) -> int:
+        """Return how many lines to scroll: negative is up, positive is down."""
+        if key == curses.KEY_UP:
+            return -1
+        if key == curses.KEY_DOWN:
+            return 1
+
+        if key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
+            height, _ = self.screen.getmaxyx()
+            visible_lines = max(1, height - _RESERVED_ROWS)
+            if key == curses.KEY_PPAGE:
+                return -visible_lines
+            return visible_lines
+
+        return 0
+
+    def _write(
+        self, row: int, column: int, text: str, width: int, style: int = 0
+    ) -> None:
+        height, _ = self.screen.getmaxyx()
+        if 0 <= row < height and width > 0:
+            with suppress(curses.error):
+                self.screen.addnstr(row, column, text, width, style)
+
+    def _draw_border(self) -> None:
+        color = curses.color_pair(2)
+        self.screen.attron(color)
+        self.screen.border()
+        self.screen.attroff(color)
+
+    def _draw_title(self, width: int) -> None:
+        style = curses.color_pair(1) | curses.A_BOLD
+        self._write(0, 2, f" lenny {self.course.directory} ", width - 4, style)
+
+    def _draw_body(self, lines: list[str], width: int) -> None:
+        for row, line in enumerate(lines, 1):
+            self._write(row, 1, line, width - 2)
+
+    def _draw_footer(self, height: int, width: int) -> None:
+        progress = self._progress_label(
+            self.course.progress + 1, len(self.course.exercises), width
+        )
+        self._write(height - 5, 1, progress, width - 2)
+        self._write(
+            height - 4, 1, f"Source: {self.course.directory / 'src'}", width - 2
+        )
+        self._write(
+            height - 2,
+            1,
+            "n:next / i:instructions / x:reset / q:quit",
+            width - 2,
+            curses.A_BOLD,
+        )
+
+    def draw(
+        self,
+        message: str,
+        instructions: bool,
+        scroll: int,
+    ) -> int:
+        """Draw one frame and return the scroll offset that fits the viewport."""
+        height, width = self.screen.getmaxyx()
+        self.screen.erase()
+        if height < 4 or width < 4:
+            self.screen.refresh()
+            return scroll
+
+        exercise = self.course.exercises[self.course.progress]
+        lines = self._body_lines(message, exercise, instructions, width - 2)
+        available = max(0, height - _RESERVED_ROWS)
+        scroll = max(0, min(scroll, len(lines) - available))
+
+        self._draw_border()
+        self._draw_title(width)
+        self._draw_body(lines[scroll : scroll + available], width)
+        self._draw_footer(height, width)
+        self.screen.refresh()
+        return scroll
