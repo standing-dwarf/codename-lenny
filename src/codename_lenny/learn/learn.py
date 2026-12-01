@@ -20,7 +20,6 @@ def learn(slug: str) -> int:
 async def _interact(screen: curses.window, course: Course) -> int:
     terminal = Terminal(screen, course)
     terminal.configure()
-    show_instructions = False
     scroll = 0
     message = ""
 
@@ -28,7 +27,6 @@ async def _interact(screen: curses.window, course: Course) -> int:
         nonlocal scroll
         scroll = terminal.draw(
             message=message,
-            instructions=show_instructions,
             scroll=scroll,
         )
 
@@ -59,10 +57,7 @@ async def _interact(screen: curses.window, course: Course) -> int:
             key = screen.getch()
             if key == ord("q"):
                 return 0
-            if key == ord("i"):
-                show_instructions = not show_instructions
-                scroll = 0
-            elif key in (ord("n"), ord("x")):
+            if key in (ord("n"), ord("x")):
                 progress = 0 if key == ord("x") else course.progress + 1
                 try:
                     if progress >= len(course.exercises):

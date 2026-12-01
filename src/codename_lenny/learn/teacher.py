@@ -87,7 +87,9 @@ class Teacher:
         self.passed = returncode == 0
         status = "passed." if self.passed else f"failed: exit status {returncode}"
         text = output.decode(errors="replace").rstrip()
-        self.update(f"{text}\nTest for {self.directory.name} {status}".lstrip("\n"))
+        self.update(
+            f"Test for {self.directory.name} {status}" + (f"\n\n{text}" if text else "")
+        )
 
     async def _stop_process(self) -> None:
         if self.process is not None and self.process.returncode is None:

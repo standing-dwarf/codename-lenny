@@ -37,10 +37,16 @@ class TeacherTests(unittest.IsolatedAsyncioTestCase):
             await teacher.check()
             self.assertTrue(teacher.passed)
             self.assertIn("ok", messages[-1])
+            self.assertTrue(
+                messages[-1].startswith(f"Test for {teacher.directory.name} passed.")
+            )
             teacher.command = [sys.executable, "-c", "raise SystemExit(3)"]
             await teacher.check()
             self.assertFalse(teacher.passed)
             self.assertIn("exit status 3", messages[-1])
+            self.assertTrue(
+                messages[-1].startswith(f"Test for {teacher.directory.name} failed:")
+            )
 
     async def test_cancellation_stops_running_command(self):
         with tempfile.TemporaryDirectory() as directory:
