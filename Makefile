@@ -1,4 +1,8 @@
-.PHONY: install test
+.PHONY: setup install test
+
+setup:
+	uv sync --locked
+	uv run --locked pre-commit install
 
 install:
 	uv tool install --force --reinstall .

@@ -24,4 +24,8 @@ Requires Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run `make in
 - Advancing and resetting preserve the shared `src/` files. Courses using the former per-exercise `dir` and `depends_on` format must be migrated to the shared layout; Lenny does not move or delete their files.
 - Progress is stored in `.lenny/<slug>/progress`; an empty or missing file starts at the first exercise.
 
+## Development
+
+Run `make setup` to install development dependencies and enable the Git hooks. They lint and format Python files with Ruff when you commit; run `uv run pre-commit run --all-files` to check tracked files manually. The hooks may modify files, which you can review and stage before committing again.
+
 Run the test suite with `make test`; uv will set up the project environment.
