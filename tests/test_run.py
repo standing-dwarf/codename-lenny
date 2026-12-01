@@ -1,20 +1,92 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from codename_lenny.run.observer import Observer
+from codename_lenny.run.course import Course
+from codename_lenny.run.run import _interact
+from codename_lenny.run.teacher import Teacher
 
 
-class ObserverTests(unittest.TestCase):
-    def test_edit_invalidates_passing_result_before_next_poll(self):
+class RunTests(unittest.IsolatedAsyncioTestCase):
+    async def test_interaction_advances_and_resets(self):
+        class Screen:
+            keys = iter((-1, ord("n"), ord("x"), ord("q")))
+
+            def getch(self):
+                return next(self.keys)
+
+        class Terminal:
+            def __init__(self, screen, course):
+                pass
+
+            def configure(self):
+                pass
+
+            def draw(self, **kwargs):
+                return 0
+
+            def scroll_delta(self, key):
+                return 0
+
+        started = []
+
+        async def watch(teacher):
+            started.append(teacher.command)
+            teacher.checked_snapshot = teacher.snapshot()
+            teacher.passed = True
+            await asyncio.Event().wait()
+
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "src"
-            source.mkdir()
-            observer = Observer(root, [], lambda message: None)
-            observer.checked_snapshot = observer.snapshot()
-            self.assertFalse(observer.current_test_passed())
-            observer.passed = True
-            self.assertTrue(observer.current_test_passed())
-            (source / "solution.py").touch()
-            self.assertFalse(observer.current_test_passed())
+            course_dir = root / ".lenny" / "example"
+            course_dir.mkdir(parents=True)
+            (course_dir / "course.toml").write_text(
+                '[[exercises]]\ntest = ["first"]\n[[exercises]]\ntest = ["second"]\n'
+            )
+            with patch("codename_lenny.run.course.Path.cwd", return_value=root):
+                course = Course("example")
+            with (
+                patch("codename_lenny.run.run.Terminal", Terminal),
+                patch.object(Teacher, "run", watch),
+            ):
+                self.assertEqual(await _interact(Screen(), course), 0)
+            self.assertEqual(started, [["first"], ["second"], ["first"]])
+            self.assertEqual(course.progress, 0)
+            self.assertEqual((course_dir / "progress").read_text(), "0\n")
+
+    async def test_interaction_reports_watcher_failure(self):
+        class Screen:
+            def getch(self):
+                return -1
+
+        class Terminal:
+            def __init__(self, screen, course):
+                pass
+
+            def configure(self):
+                pass
+
+            def draw(self, **kwargs):
+                return 0
+
+            def scroll_delta(self, key):
+                return 0
+
+        async def fail(_):
+            raise RuntimeError("watch failed")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            course_dir = root / ".lenny" / "example"
+            course_dir.mkdir(parents=True)
+            (course_dir / "course.toml").write_text("[[exercises]]\n")
+            with patch("codename_lenny.run.course.Path.cwd", return_value=root):
+                course = Course("example")
+            with (
+                patch("codename_lenny.run.run.Terminal", Terminal),
+                patch.object(Teacher, "run", fail),
+            ):
+                with self.assertRaisesRegex(OSError, "watch failed"):
+                    await _interact(Screen(), course)
