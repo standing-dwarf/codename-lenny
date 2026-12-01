@@ -8,7 +8,7 @@ from codename_lenny.learn.terminal import Terminal
 
 
 class TerminalTests(unittest.TestCase):
-    def test_configure_catppuccin_and_basic_fallback(self):
+    def test_configure_custom_and_basic_fallback(self):
         terminal = Terminal(Mock(), Mock())
         with (
             patch("codename_lenny.learn.terminal.curses.has_colors", return_value=True),
@@ -21,7 +21,7 @@ class TerminalTests(unittest.TestCase):
             terminal.configure()
             self.assertEqual(
                 [call.args[1] for call in init_pair.call_args_list],
-                [111, 60, 216, 210, 150],
+                [253, 240, 248, 174, 108],
             )
             init_pair.reset_mock()
             with patch("codename_lenny.learn.terminal.curses.COLORS", 8):
