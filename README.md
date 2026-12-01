@@ -12,19 +12,14 @@ Requires Python 3.11 or later and [uv](https://docs.astral.sh/uv/). Run `make in
 
 ## Usage
 
-<table>
-<tr>
-<td valign="top">
-<ol>
-<li>In your project directory, run <code>lenny init</code>. This creates <code>.lenny/</code> and installs the <code>lenny-create</code> skill at <code>.agents/skills/lenny-create/SKILL.md</code> (re-running it replaces the skill).</li>
-<li>Ask a coding agent that supports skills to create a course, for example: “Use <code>lenny-create</code> to teach me, a Python beginner, how to build an HTTP server.” If the agent doesn't discover the skill, point it to the path above. It will report the course slug and any prerequisites.</li>
-<li>Review the test commands in <code>.lenny/&lt;slug&gt;/course.toml</code> before running them: they execute locally without a sandbox. Then run <code>lenny learn &lt;slug&gt;</code> from your project directory; for example, <code>lenny learn python-http-server</code> if that's the slug the agent chose.</li>
-<li>Read the instructions and edit the shared files in <code>.lenny/&lt;slug&gt;/src/</code>. Lenny runs the current exercise's test on entry and when <code>src/</code> changes. Once it passes, press <code>n</code> for the next exercise. Press <code>x</code> to reset progress, <code>q</code> to quit, and use the arrow or page keys to scroll.</li>
-</ol>
-</td>
-<td valign="top"><img src="assets/image.png" width="800" alt="Lenny exercise interface"/></td>
-</tr>
-</table>
+<p align="center">
+  <img src="assets/image.png" width="800" align="center"/>
+</p>
+
+1. In your project directory, run `lenny init`. This creates `.lenny/` and installs the `lenny-create` skill at `.agents/skills/lenny-create/SKILL.md` (re-running it replaces the skill).
+2. Ask a coding agent that supports skills to create a course, for example: “Use `lenny-create` to teach me, a Python beginner, how to build an HTTP server.” If the agent doesn't discover the skill, point it to the path above. It will report the course slug and any prerequisites.
+3. Review the test commands in `.lenny/<slug>/course.toml` before running them: they execute locally without a sandbox. Then run `lenny learn <slug>` from your project directory; for example, `lenny learn python-http-server` if that's the slug the agent chose.
+4. Read the instructions and edit the shared files in `.lenny/<slug>/src/`. Lenny runs the current exercise's test on entry and when `src/` changes. Once it passes, press `n` for the next exercise. Press `x` to reset progress, `q` to quit, and use the arrow or page keys to scroll.
 
 Progress is saved in `.lenny/<slug>/progress`; advancing or resetting does not change your source files. Courses using the old per-exercise `dir` and `depends_on` format must be migrated to the shared layout; Lenny does not move or delete their files.
 
