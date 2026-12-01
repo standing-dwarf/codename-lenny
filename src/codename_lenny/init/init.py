@@ -40,7 +40,7 @@ Tests run with the course folder as their working directory on entry and wheneve
 
 1. Walk the course in a temporary copy if the required runtime is available, building each step in the same `src/`. Check that each step fails for the intended reason before it is completed, then passes; ensure the final source still satisfies earlier checks. Leave the authored learner files untouched.
 2. Confirm only the new course directory was authored, it contains `src/`, `course.toml` and an empty `progress` file, every exercise has a check that actually runs, instructions teach their concepts and point to relevant references, and no solutions or test artifacts leaked. Report any verification you couldn't do.
-3. Give the course path, what the learner will build, how to run `lenny run <slug>`, and how to use `i` for instructions, hints, and references. Mention any runtime prerequisites and remind them to review the local, unsandboxed test commands before opening the course.
+3. Give the course path, what the learner will build, how to run `lenny learn <slug>`, and how to use `i` for instructions, hints, and references. Mention any runtime prerequisites and remind them to review the local, unsandboxed test commands before opening the course.
 """
 
 

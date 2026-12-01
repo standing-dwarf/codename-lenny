@@ -4,12 +4,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from codename_lenny.run.course import Course
-from codename_lenny.run.run import _interact
-from codename_lenny.run.teacher import Teacher
+from codename_lenny.learn.course import Course
+from codename_lenny.learn.learn import _interact
+from codename_lenny.learn.teacher import Teacher
 
 
-class RunTests(unittest.IsolatedAsyncioTestCase):
+class LearnTests(unittest.IsolatedAsyncioTestCase):
     async def test_interaction_advances_and_resets(self):
         class Screen:
             keys = iter((-1, ord("n"), ord("x"), ord("q")))
@@ -45,10 +45,10 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
             (course_dir / "course.toml").write_text(
                 '[[exercises]]\ntest = ["first"]\n[[exercises]]\ntest = ["second"]\n'
             )
-            with patch("codename_lenny.run.course.Path.cwd", return_value=root):
+            with patch("codename_lenny.learn.course.Path.cwd", return_value=root):
                 course = Course("example")
             with (
-                patch("codename_lenny.run.run.Terminal", Terminal),
+                patch("codename_lenny.learn.learn.Terminal", Terminal),
                 patch.object(Teacher, "run", watch),
             ):
                 self.assertEqual(await _interact(Screen(), course), 0)
@@ -82,10 +82,10 @@ class RunTests(unittest.IsolatedAsyncioTestCase):
             course_dir = root / ".lenny" / "example"
             course_dir.mkdir(parents=True)
             (course_dir / "course.toml").write_text("[[exercises]]\n")
-            with patch("codename_lenny.run.course.Path.cwd", return_value=root):
+            with patch("codename_lenny.learn.course.Path.cwd", return_value=root):
                 course = Course("example")
             with (
-                patch("codename_lenny.run.run.Terminal", Terminal),
+                patch("codename_lenny.learn.learn.Terminal", Terminal),
                 patch.object(Teacher, "run", fail),
             ):
                 with self.assertRaisesRegex(OSError, "watch failed"):

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from codename_lenny.run.course import Course, CourseError
+from codename_lenny.learn.course import Course, CourseError
 
 
 class CourseTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class CourseTests(unittest.TestCase):
             course_dir = root / ".lenny" / "example"
             course_dir.mkdir(parents=True)
             (course_dir / "course.toml").write_text("[[exercises]]\n[[exercises]]\n")
-            with patch("codename_lenny.run.course.Path.cwd", return_value=root):
+            with patch("codename_lenny.learn.course.Path.cwd", return_value=root):
                 course = Course("example")
             course.save_progress(1)
             self.assertEqual(course.progress, 1)

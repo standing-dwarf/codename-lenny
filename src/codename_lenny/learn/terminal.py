@@ -2,8 +2,8 @@ import curses
 import textwrap
 from contextlib import suppress
 
-from codename_lenny.run.course import Course
-from codename_lenny.run.exercise import Exercise
+from codename_lenny.learn.course import Course
+from codename_lenny.learn.exercise import Exercise
 
 _RESERVED_ROWS = 6  # Title and footer rows outside the scrolling body.
 

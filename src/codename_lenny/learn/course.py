@@ -3,7 +3,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-from codename_lenny.run.exercise import Exercise
+from codename_lenny.learn.exercise import Exercise
 
 
 class CourseError(ValueError):

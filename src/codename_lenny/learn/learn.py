@@ -2,15 +2,15 @@ import asyncio
 import curses
 import sys
 
-from codename_lenny.run.course import Course, CourseError
-from codename_lenny.run.teacher import Teacher
-from codename_lenny.run.terminal import Terminal
+from codename_lenny.learn.course import Course, CourseError
+from codename_lenny.learn.teacher import Teacher
+from codename_lenny.learn.terminal import Terminal
 
 
-def run(slug: str) -> int:
+def learn(slug: str) -> int:
     course = Course(slug)
     if not sys.stdin.isatty() or not sys.stdout.isatty():
-        raise OSError("lenny run requires an interactive terminal")
+        raise OSError("lenny learn requires an interactive terminal")
     try:
         return curses.wrapper(lambda screen: asyncio.run(_interact(screen, course)))
     except curses.error as error:

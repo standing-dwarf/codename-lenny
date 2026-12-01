@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from codename_lenny.run.teacher import Teacher
+from codename_lenny.learn.teacher import Teacher
 
 
 class TeacherTests(unittest.IsolatedAsyncioTestCase):

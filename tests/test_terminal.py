@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from codename_lenny.run.exercise import Exercise
-from codename_lenny.run.terminal import Terminal
+from codename_lenny.learn.exercise import Exercise
+from codename_lenny.learn.terminal import Terminal
 
 
 class TerminalTests(unittest.TestCase):
@@ -29,7 +29,7 @@ class TerminalTests(unittest.TestCase):
             progress=0,
         )
         terminal = Terminal(screen, course)
-        with patch("codename_lenny.run.terminal.curses.color_pair", return_value=0):
+        with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
             scroll = terminal.draw("one\ntwo\nthree\nfour\nfive", False, 99)
         self.assertEqual(scroll, 1)
         writes = screen.addnstr.call_args_list
@@ -43,7 +43,7 @@ class TerminalTests(unittest.TestCase):
         screen.refresh.assert_called_once_with()
         screen.addnstr.reset_mock()
         course.progress = 1
-        with patch("codename_lenny.run.terminal.curses.color_pair", return_value=0):
+        with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
             terminal.draw("", True, 0)
         written = [entry.args[2] for entry in screen.addnstr.call_args_list]
         self.assertIn("Next", written)
