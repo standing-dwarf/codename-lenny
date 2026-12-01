@@ -1,7 +1,9 @@
 import asyncio
+import curses
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 from codename_lenny.learn.course import Course
@@ -51,7 +53,9 @@ class LearnTests(unittest.IsolatedAsyncioTestCase):
                 patch("codename_lenny.learn.learn.Terminal", Terminal),
                 patch.object(Teacher, "run", watch),
             ):
-                self.assertEqual(await _interact(Screen(), course), 0)
+                self.assertEqual(
+                    await _interact(cast(curses.window, Screen()), course), 0
+                )
             self.assertEqual(started, [["first"], ["second"], ["first"]])
             self.assertEqual(course.progress, 0)
             self.assertEqual((course_dir / "progress").read_text(), "0\n")
@@ -89,4 +93,4 @@ class LearnTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(Teacher, "run", fail),
             ):
                 with self.assertRaisesRegex(OSError, "watch failed"):
-                    await _interact(Screen(), course)
+                    await _interact(cast(curses.window, Screen()), course)

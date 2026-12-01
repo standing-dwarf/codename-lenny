@@ -25,6 +25,6 @@ Progress is saved in `.lenny/<slug>/progress`; advancing or resetting does not c
 
 ## Development
 
-Run `make setup` to install development dependencies and enable the Git hooks. They lint and format Python files with Ruff when you commit; run `uv run pre-commit run --all-files` to check tracked files manually. The hooks may modify files, which you can review and stage before committing again.
+Run `make setup` to install development dependencies and enable the Git hooks. They lint and format Python files with Ruff and type-check the project with ty when you commit; run `uv run pre-commit run --all-files` to check tracked files manually, or `uv run --locked ty check` to run the type checker alone. The hooks may modify files, which you can review and stage before committing again.
 
 Run the test suite with `make test`; uv will set up the project environment.

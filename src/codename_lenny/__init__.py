@@ -4,7 +4,7 @@ from pathlib import Path
 
 from codename_lenny.init.init import init
 from codename_lenny.learn.course import CourseError
-from codename_lenny.learn.learn import learn
+from codename_lenny.learn.learn import learn as learn_course
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "init":
             init(Path.cwd())
         else:
-            return learn(args.slug)
+            return learn_course(args.slug)
     except (OSError, UnicodeError, CourseError) as error:
         print(f"lenny: {error}", file=sys.stderr)
         return 1

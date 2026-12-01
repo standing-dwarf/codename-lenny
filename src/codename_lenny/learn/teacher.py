@@ -77,7 +77,7 @@ class Teacher:
                 stderr=subprocess.STDOUT,
             )
             output, _ = await self.process.communicate()
-            self._report_result(output, self.process.returncode)
+            self._report_result(output, await self.process.wait())
         except OSError as error:
             self.update(f"Could not run test for {self.directory.name}: {error}")
         finally:
