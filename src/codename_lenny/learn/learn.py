@@ -54,10 +54,16 @@ async def _interact(screen: curses.window, course: Course) -> int:
                 if error is not None:
                     raise OSError(f"exercise watcher failed: {error}") from error
                 raise OSError("exercise watcher stopped unexpectedly")
+
             key = screen.getch()
+
             if key == ord("q"):
                 return 0
-            if key in (ord("n"), ord("x")):
+
+            if key == ord("t"):
+                terminal.toggle_tests()
+
+            elif key in (ord("n"), ord("x")):
                 progress = 0 if key == ord("x") else course.progress + 1
                 try:
                     if progress >= len(course.exercises):
@@ -73,14 +79,18 @@ async def _interact(screen: curses.window, course: Course) -> int:
                             show_message,
                         )
                         task = asyncio.create_task(teacher.run())
+                        terminal.tests_expanded = False
                         scroll = 0
                         message = ""
                 except (OSError, CourseError) as error:
                     message = str(error)
+
             else:
                 scroll += terminal.scroll_delta(key)
+
             if key != -1:
                 redraw()
+
             await asyncio.sleep(0.05)
     finally:
         await stop_teacher()

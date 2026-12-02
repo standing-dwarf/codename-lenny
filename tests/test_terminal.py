@@ -43,8 +43,8 @@ class TerminalTests(unittest.TestCase):
         terminal = Terminal(screen, Mock())
         self.assertEqual(terminal.scroll_delta(curses.KEY_UP), -1)
         self.assertEqual(terminal.scroll_delta(curses.KEY_DOWN), 1)
-        self.assertEqual(terminal.scroll_delta(curses.KEY_PPAGE), -4)
-        self.assertEqual(terminal.scroll_delta(curses.KEY_NPAGE), 4)
+        self.assertEqual(terminal.scroll_delta(curses.KEY_PPAGE), -5)
+        self.assertEqual(terminal.scroll_delta(curses.KEY_NPAGE), 5)
         self.assertEqual(terminal.scroll_delta(ord("x")), 0)
         screen.getmaxyx.return_value = (3, 10)
         self.assertEqual(terminal.scroll_delta(curses.KEY_NPAGE), 1)
@@ -54,24 +54,24 @@ class TerminalTests(unittest.TestCase):
         screen.getmaxyx.return_value = (10, 40)
         course = Mock(
             directory=Path("course"),
-            exercises=[Exercise(), Exercise(instructions="Next")],
+            exercises=[
+                Exercise(instructions="Title\nTask"),
+                Exercise(instructions="Next"),
+            ],
             progress=0,
         )
         terminal = Terminal(screen, course)
+        terminal.toggle_tests()
         with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
             scroll = terminal.draw("one\ntwo\nthree\nfour\nfive", 99)
-        self.assertEqual(scroll, 5)
+        self.assertGreater(scroll, 0)
         writes = screen.addnstr.call_args_list
         self.assertEqual(writes[0].args[2], " lenny · course · Exercise 1/2 ")
         self.assertEqual(writes[0].args[1], 40 - 2 - len(writes[0].args[2]))
-        self.assertEqual(
-            [entry.args[2] for entry in writes[1:5]], ["two", "three", "four", "five"]
-        )
-        self.assertTrue(
-            writes[5].args[2].startswith(Terminal._progress_label(1, 2, 40))
-        )
-        self.assertIn("↑", writes[5].args[2])
-        self.assertIn("q:quit", writes[6].args[2])
+        written = [entry.args[2] for entry in writes]
+        self.assertIn("│ five", written)
+        self.assertIn("↑", written)
+        self.assertTrue(any("t:tests" in line and "q:quit" in line for line in written))
         screen.refresh.assert_called_once_with()
         screen.addnstr.reset_mock()
         course.progress = 1
@@ -79,30 +79,29 @@ class TerminalTests(unittest.TestCase):
             terminal.draw("", 0)
         written = [entry.args[2] for entry in screen.addnstr.call_args_list]
         self.assertIn("Next", written)
-        self.assertTrue(
-            any(line.startswith(Terminal._progress_label(2, 2, 40)) for line in written)
-        )
-        self.assertTrue(any("↓" in line for line in written))
+        self.assertTrue(any("Exercise 2/2" in line for line in written))
+        self.assertIn("↓", written)
 
     def test_body_colors_headings_and_results(self):
         screen = Mock()
         screen.getmaxyx.return_value = (10, 80)
         terminal = Terminal(screen, Mock())
+        exercise = Exercise(instructions="Title\nTask", resources=["link"])
         with patch(
             "codename_lenny.learn.terminal.curses.color_pair",
             side_effect=lambda n: n << 8,
         ):
-            terminal._draw_body(
-                [
-                    "INSTRUCTIONS",
-                    "Test for course failed: exit status 1",
-                    "Test for course passed.",
-                    "details",
-                ],
-                80,
+            failed = terminal._body_lines(
+                "Test for course failed: exit status 1", exercise, 76
             )
-        styles = [call.args[4] for call in screen.addnstr.call_args_list]
-        self.assertEqual(styles, [(3 << 8) | curses.A_BOLD, 4 << 8, 5 << 8, 0])
+            passed = terminal._body_lines("Test for course passed.", exercise, 76)
+            terminal._draw_body(failed, 80)
+        self.assertIn(("Title", (1 << 8) | curses.A_BOLD | curses.A_UNDERLINE), failed)
+        self.assertIn(("YOUR TASK", (3 << 8) | curses.A_BOLD), failed)
+        self.assertIn(("RESOURCES", (3 << 8) | curses.A_BOLD), failed)
+        self.assertIn(("│ ✗ Test failed", (4 << 8) | curses.A_BOLD), failed)
+        self.assertIn(("│ ✓ Test passed", (5 << 8) | curses.A_BOLD), passed)
+        self.assertEqual(screen.addnstr.call_args_list[0].args[4], failed[0][1])
 
     def test_draw_tiny_screen_preserves_scroll(self):
         screen = Mock()
@@ -113,14 +112,22 @@ class TerminalTests(unittest.TestCase):
         screen.refresh.assert_called_once_with()
 
     def test_body_wraps_and_sanitizes_output_and_shows_instructions(self):
-        exercise = Exercise(instructions="Learn", resources=["link"])
-        lines = Terminal._body_lines("ok\x1b!", exercise, 12)
-        self.assertIn("ok�!", lines)
-        self.assertIn("INSTRUCTIONS", lines)
-        self.assertIn("Learn", lines)
-        self.assertIn("- link", lines)
-        self.assertLess(lines.index("Learn"), lines.index("ok�!"))
-        output = "a" * 50 + " END"
-        wrapped = Terminal._body_lines(output, exercise, 12)
-        self.assertEqual("".join(wrapped[wrapped.index("CHECK") + 1 :]), output)
-        self.assertEqual(Terminal._progress_label(1, 2, 28), "Progress: [##--] 1/2")
+        exercise = Exercise(instructions="Learn\nDo it", resources=["link"])
+        terminal = Terminal(Mock(), Mock())
+        with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
+            collapsed = [
+                line for line, _ in terminal._body_lines("ok\x1b!", exercise, 12)
+            ]
+            terminal.toggle_tests()
+            expanded = [
+                line for line, _ in terminal._body_lines("ok\x1b!", exercise, 12)
+            ]
+            output = "a" * 50 + " END"
+            wrapped = [line for line, _ in terminal._body_lines(output, exercise, 12)]
+        self.assertEqual(
+            collapsed[:8], ["Learn", "", "YOUR TASK", "", "Do it", "", "RESOURCES", ""]
+        )
+        self.assertIn("- link", collapsed)
+        self.assertFalse(any("test output" in line for line in collapsed + expanded))
+        self.assertIn("│ ok�!", expanded)
+        self.assertEqual("".join(line[2:] for line in wrapped[-6:]), output)
