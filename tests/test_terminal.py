@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from codename_lenny.learn.exercise import Exercise
+from codename_lenny.learn.teacher import CheckResult
 from codename_lenny.learn.terminal import Terminal
 
 
@@ -13,12 +14,14 @@ class TerminalTests(unittest.TestCase):
         with (
             patch("codename_lenny.learn.terminal.curses.has_colors", return_value=True),
             patch("codename_lenny.learn.terminal.curses.curs_set"),
+            patch("codename_lenny.learn.terminal.curses.mousemask") as mousemask,
             patch("codename_lenny.learn.terminal.curses.start_color"),
             patch("codename_lenny.learn.terminal.curses.use_default_colors"),
             patch("codename_lenny.learn.terminal.curses.init_pair") as init_pair,
             patch("codename_lenny.learn.terminal.curses.COLORS", 256, create=True),
         ):
             terminal.configure()
+            mousemask.assert_called_once_with(curses.ALL_MOUSE_EVENTS)
             self.assertEqual(
                 [call.args[1] for call in init_pair.call_args_list],
                 [253, 240, 248, 174, 108],
@@ -63,7 +66,9 @@ class TerminalTests(unittest.TestCase):
         terminal = Terminal(screen, course)
         terminal.toggle_tests()
         with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
-            scroll = terminal.draw("one\ntwo\nthree\nfour\nfive", 99)
+            scroll = terminal.draw(
+                CheckResult("done", "one\ntwo\nthree\nfour\nfive"), 99
+            )
         self.assertGreater(scroll, 0)
         writes = screen.addnstr.call_args_list
         self.assertEqual(writes[0].args[2], " lenny · course · Exercise 1/2 ")
@@ -76,7 +81,7 @@ class TerminalTests(unittest.TestCase):
         screen.addnstr.reset_mock()
         course.progress = 1
         with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
-            terminal.draw("", 0)
+            terminal.draw(CheckResult("waiting"), 0)
         written = [entry.args[2] for entry in screen.addnstr.call_args_list]
         self.assertIn("Next", written)
         self.assertTrue(any("Exercise 2/2" in line for line in written))
@@ -92,9 +97,15 @@ class TerminalTests(unittest.TestCase):
             side_effect=lambda n: n << 8,
         ):
             failed = terminal._body_lines(
-                "Test for course failed: exit status 1", exercise, 76
+                CheckResult("Test for course failed: exit status 1", passed=False),
+                exercise,
+                76,
             )
-            passed = terminal._body_lines("Test for course passed.", exercise, 76)
+            passed = terminal._body_lines(
+                CheckResult("Test for demo failed: once passed.", passed=True),
+                exercise,
+                76,
+            )
             terminal._draw_body(failed, 80)
         self.assertIn(("Title", (1 << 8) | curses.A_BOLD | curses.A_UNDERLINE), failed)
         self.assertIn(("YOUR TASK", (3 << 8) | curses.A_BOLD), failed)
@@ -106,7 +117,7 @@ class TerminalTests(unittest.TestCase):
     def test_draw_tiny_screen_preserves_scroll(self):
         screen = Mock()
         screen.getmaxyx.return_value = (3, 10)
-        scroll = Terminal(screen, Mock()).draw("", 5)
+        scroll = Terminal(screen, Mock()).draw(CheckResult("waiting"), 5)
         self.assertEqual(scroll, 5)
         screen.addnstr.assert_not_called()
         screen.refresh.assert_called_once_with()
@@ -115,19 +126,25 @@ class TerminalTests(unittest.TestCase):
         exercise = Exercise(instructions="Learn\nDo it", resources=["link"])
         terminal = Terminal(Mock(), Mock())
         with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
-            collapsed = [
-                line for line, _ in terminal._body_lines("ok\x1b!", exercise, 12)
-            ]
+            result = CheckResult("done", "ok\x1b!")
+            collapsed = [line for line, _ in terminal._body_lines(result, exercise, 12)]
             terminal.toggle_tests()
             expanded = [
-                line for line, _ in terminal._body_lines("ok\x1b!", exercise, 12)
+                line
+                for line, _ in terminal._body_lines(result, exercise, 12, "Pass first")
             ]
             output = "a" * 50 + " END"
-            wrapped = [line for line, _ in terminal._body_lines(output, exercise, 12)]
+            wrapped = [
+                line
+                for line, _ in terminal._body_lines(
+                    CheckResult("done", output), exercise, 12
+                )
+            ]
         self.assertEqual(
             collapsed[:8], ["Learn", "", "YOUR TASK", "", "Do it", "", "RESOURCES", ""]
         )
         self.assertIn("- link", collapsed)
         self.assertFalse(any("test output" in line for line in collapsed + expanded))
+        self.assertIn("Pass first", expanded)
         self.assertIn("│ ok�!", expanded)
         self.assertEqual("".join(line[2:] for line in wrapped[-6:]), output)

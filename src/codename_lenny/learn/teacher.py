@@ -2,14 +2,22 @@ import asyncio
 import os
 import subprocess
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
+
+
+@dataclass
+class CheckResult:
+    message: str
+    output: str = ""
+    passed: bool | None = None  # None means there is no pass or fail result yet.
 
 
 class Teacher:
     """Watch the learner's files and run the current exercise's test."""
 
     def __init__(
-        self, directory: Path, command: list[str], update: Callable[[str], None]
+        self, directory: Path, command: list[str], update: Callable[[CheckResult], None]
     ) -> None:
         self.directory = directory
         self.command = command
@@ -65,9 +73,9 @@ class Teacher:
         """Run the test once and send its output to the terminal."""
         self.passed = False
         if not self.command or not self.command[0]:
-            self.update("No test configured for this exercise.")
+            self.update(CheckResult("No test configured for this exercise."))
             return
-        self.update(f"Running test for {self.directory.name}...")
+        self.update(CheckResult(f"Running test for {self.directory.name}..."))
         try:
             self.process = await asyncio.create_subprocess_exec(
                 *self.command,
@@ -79,7 +87,9 @@ class Teacher:
             output, _ = await self.process.communicate()
             self._report_result(output, await self.process.wait())
         except OSError as error:
-            self.update(f"Could not run test for {self.directory.name}: {error}")
+            self.update(
+                CheckResult(f"Could not run test for {self.directory.name}: {error}")
+            )
         finally:
             await self._stop_process()
 
@@ -88,7 +98,7 @@ class Teacher:
         status = "passed." if self.passed else f"failed: exit status {returncode}"
         text = output.decode(errors="replace").rstrip()
         self.update(
-            f"Test for {self.directory.name} {status}" + (f"\n\n{text}" if text else "")
+            CheckResult(f"Test for {self.directory.name} {status}", text, self.passed)
         )
 
     async def _stop_process(self) -> None:
@@ -120,7 +130,9 @@ class Teacher:
                     self.checked_snapshot = None
                     await self._cancel_check(check_task)
                     check_task = None
-                    self.update(f"Could not watch {self.directory}: {error}")
+                    self.update(
+                        CheckResult(f"Could not watch {self.directory}: {error}")
+                    )
                 else:
                     if current_files != self.checked_snapshot:
                         self.passed = False

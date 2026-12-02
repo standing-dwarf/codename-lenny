@@ -3,11 +3,19 @@ import re
 import textwrap
 from contextlib import suppress
 
-from codename_lenny.learn.color import BASIC, CUSTOM
 from codename_lenny.learn.course import Course
 from codename_lenny.learn.exercise import Exercise
+from codename_lenny.learn.teacher import CheckResult
 
 _RESERVED_ROWS = 5
+CUSTOM = (253, 240, 248, 174, 108)
+BASIC = (
+    curses.COLOR_CYAN,
+    curses.COLOR_WHITE,
+    curses.COLOR_YELLOW,
+    curses.COLOR_RED,
+    curses.COLOR_GREEN,
+)
 
 
 class Terminal:
@@ -42,37 +50,30 @@ class Terminal:
         return lines
 
     @staticmethod
-    def _test_summary(message: str) -> tuple[str, str, int]:
-        """Return the test status, summary and color pair."""
-        if not message.strip():
-            return "Waiting for check...", "", 3
-
-        lines = message.strip().splitlines()
-        status = lines[0].strip()
-
-        if status.startswith("Test for ") and " failed:" in status:
-            for line in reversed(lines):
-                line = line.strip()
-                if re.match(r"^[\w.]+(?:Error|Exception|Failure):", line):
-                    return "✗ Test failed", line, 4
-
-            return "✗ Test failed", status, 4
-
-        if status.startswith("Test for ") and status.endswith(" passed."):
+    def _test_summary(result: CheckResult) -> tuple[str, str, int]:
+        if result.passed is None:
+            return result.message, "", 3
+        if result.passed:
             return "✓ Test passed", "All checks passed.", 5
 
-        return status, "", 3
+        for line in reversed(result.output.splitlines()):
+            line = line.strip()
+            if re.match(r"^[\w.]+(?:Error|Exception|Failure):", line):
+                return "✗ Test failed", line, 4
+        return "✗ Test failed", result.message, 4
 
     def _body_lines(
         self,
-        message: str,
+        result: CheckResult,
         exercise: Exercise,
         width: int,
+        notice: str = "",
     ) -> list[tuple[str, int]]:
         lines: list[tuple[str, int]] = []
 
         def append(text: str, style: int = 0) -> None:
-            lines.extend((line, style) for line in self._wrap_text(text, width))
+            for line in self._wrap_text(text, width):
+                lines.append((line, style))
 
         title, instructions = self._exercise_text(exercise)
         heading = curses.color_pair(3) | curses.A_BOLD
@@ -93,13 +94,19 @@ class Terminal:
 
         append("")
 
-        status, summary, pair = self._test_summary(message)
+        if notice:
+            append(notice, heading)
+            append("")
+
+        lines.extend(self._test_lines(result, width))
+        return lines
+
+    def _test_lines(self, result: CheckResult, width: int) -> list[tuple[str, int]]:
+        lines = []
+        status, summary, pair = self._test_summary(result)
         accent = curses.color_pair(pair)
 
-        def callout(
-            text: str,
-            style: int = 0,
-        ) -> None:
+        def callout(text: str, style: int = 0) -> None:
             for line in self._wrap_text(text, width - 2):
                 lines.append((f"│ {line}", style))
 
@@ -108,9 +115,12 @@ class Terminal:
         if summary:
             callout(summary, accent)
 
-        if self.tests_expanded and message:
+        if self.tests_expanded:
             callout("")
-            callout(message)
+            callout(result.message)
+            if result.output:
+                callout("")
+                callout(result.output)
 
         return lines
 
@@ -119,6 +129,10 @@ class Terminal:
 
         with suppress(curses.error):
             curses.curs_set(0)
+
+        # Capture mouse events so terminal wheel scrolling cannot emulate arrow keys.
+        with suppress(curses.error):
+            curses.mousemask(curses.ALL_MOUSE_EVENTS)
 
         if curses.has_colors():
             with suppress(curses.error):
@@ -228,7 +242,7 @@ class Terminal:
             curses.A_BOLD,
         )
 
-    def draw(self, message: str, scroll: int) -> int:
+    def draw(self, result: CheckResult, scroll: int, notice: str = "") -> int:
         """Draw one frame and return the clamped scroll offset."""
         height, width = self.screen.getmaxyx()
         self.screen.erase()
@@ -238,7 +252,7 @@ class Terminal:
             return scroll
 
         exercise = self.course.exercises[self.course.progress]
-        lines = self._body_lines(message, exercise, width - 4)
+        lines = self._body_lines(result, exercise, width - 4, notice)
 
         available = max(0, height - _RESERVED_ROWS)
         scroll = max(0, min(scroll, len(lines) - available))
