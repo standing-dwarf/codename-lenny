@@ -1,38 +1,66 @@
 import curses
 import re
 import textwrap
+from collections.abc import Iterator
 from contextlib import suppress
+from enum import IntEnum
 
 from codename_lenny.learn.course import Course
 from codename_lenny.learn.exercise import Exercise
 from codename_lenny.learn.teacher import CheckResult
 
 _RESERVED_ROWS = 5
-CUSTOM = (253, 240, 248, 174, 108)
-BASIC = (
-    curses.COLOR_CYAN,
-    curses.COLOR_WHITE,
-    curses.COLOR_YELLOW,
-    curses.COLOR_RED,
-    curses.COLOR_GREEN,
-)
+Line = tuple[str, int]
+
+
+class Color(IntEnum):
+    TITLE = 1
+    BORDER = 2
+    HEADING = 3
+    ERROR = 4
+    SUCCESS = 5
+
+    @property
+    def style(self) -> int:
+        return curses.color_pair(self.value)
+
+
+PALETTE = {
+    Color.TITLE: (253, curses.COLOR_CYAN),
+    Color.BORDER: (240, curses.COLOR_WHITE),
+    Color.HEADING: (248, curses.COLOR_YELLOW),
+    Color.ERROR: (174, curses.COLOR_RED),
+    Color.SUCCESS: (108, curses.COLOR_GREEN),
+}
 
 
 class Terminal:
     """Draw the course and handle terminal presentation."""
+
+    FOOTER = "↑↓:scroll / t:tests / n:next / x:reset / q:quit"
 
     def __init__(self, screen: curses.window, course: Course) -> None:
         self.screen = screen
         self.course = course
         self.tests_expanded = False
 
+    @property
+    def title(self) -> str:
+        course = self.course
+        return (
+            f" lenny · {course.directory.name} · "
+            f"Exercise {course.progress + 1}/{len(course.exercises)} "
+        )
+
     @staticmethod
     def _exercise_text(exercise: Exercise) -> tuple[str, str]:
-        title, _, instructions = exercise.instructions.strip().partition("\n")
+        title, separator, instructions = exercise.instructions.strip().partition("\n")
+        if not separator:
+            return "", title
         return title, instructions.strip()
 
     @staticmethod
-    def _wrap_text(text: str, width: int) -> list[str]:
+    def _wrap_text(text: str, width: int) -> Iterator[str]:
         # Do not let test output send control characters to the terminal.
         text = "".join(
             char if char in "\n\t" or char.isprintable() else "�" for char in text
@@ -43,24 +71,27 @@ class Terminal:
             drop_whitespace=False,
         )
 
-        lines = []
         for line in text.split("\n"):
-            lines.extend(wrapper.wrap(line.expandtabs()) or [""])
-
-        return lines
+            yield from wrapper.wrap(line.expandtabs()) or [""]
 
     @staticmethod
-    def _test_summary(result: CheckResult) -> tuple[str, str, int]:
+    def _test_summary(result: CheckResult) -> tuple[str, str, Color]:
         if result.passed is None:
-            return result.message, "", 3
+            return result.message, "", Color.HEADING
         if result.passed:
-            return "✓ Test passed", "All checks passed.", 5
+            return "✓ Test passed", "All checks passed.", Color.SUCCESS
 
         for line in reversed(result.output.splitlines()):
             line = line.strip()
             if re.match(r"^[\w.]+(?:Error|Exception|Failure):", line):
-                return "✗ Test failed", line, 4
-        return "✗ Test failed", result.message, 4
+                return "✗ Test failed", line, Color.ERROR
+        return "✗ Test failed", result.message, Color.ERROR
+
+    def _styled_lines(
+        self, text: str, width: int, style: int = 0, prefix: str = ""
+    ) -> Iterator[Line]:
+        for line in self._wrap_text(text, width - len(prefix)):
+            yield prefix + line, style
 
     def _body_lines(
         self,
@@ -68,61 +99,53 @@ class Terminal:
         exercise: Exercise,
         width: int,
         notice: str = "",
-    ) -> list[tuple[str, int]]:
-        lines: list[tuple[str, int]] = []
-
-        def append(text: str, style: int = 0) -> None:
-            for line in self._wrap_text(text, width):
-                lines.append((line, style))
-
+    ) -> Iterator[Line]:
         title, instructions = self._exercise_text(exercise)
-        heading = curses.color_pair(3) | curses.A_BOLD
+        heading = Color.HEADING.style | curses.A_BOLD
 
-        append(title, curses.color_pair(1) | curses.A_BOLD | curses.A_UNDERLINE)
-        append("")
+        def text(value: str = "", style: int = 0) -> Iterator[Line]:
+            return self._styled_lines(value, width, style)
 
-        append("YOUR TASK", heading)
-        append("")
-        append(instructions)
+        if title:
+            yield from text(
+                title, Color.TITLE.style | curses.A_BOLD | curses.A_UNDERLINE
+            )
+            yield from text()
+        yield from text("YOUR TASK", heading)
+        yield from text()
+        yield from text(instructions)
+        yield from text()
+        yield from text()
 
         if exercise.resources:
-            append("")
-            append("RESOURCES", heading)
-            append("")
+            yield from text("RESOURCES", heading)
+            yield from text()
             for resource in exercise.resources:
-                append(f"- {resource}")
+                yield from text(f"- {resource}")
 
-        append("")
-
+        yield from text()
+        yield from text()
         if notice:
-            append(notice, heading)
-            append("")
+            yield from text(notice, heading)
+            yield from text()
+        yield from self._test_lines(result, width)
 
-        lines.extend(self._test_lines(result, width))
-        return lines
+    def _test_lines(self, result: CheckResult, width: int) -> Iterator[Line]:
+        status, summary, color = self._test_summary(result)
+        accent = color.style
 
-    def _test_lines(self, result: CheckResult, width: int) -> list[tuple[str, int]]:
-        lines = []
-        status, summary, pair = self._test_summary(result)
-        accent = curses.color_pair(pair)
+        def callout(text: str, style: int = 0) -> Iterator[Line]:
+            return self._styled_lines(text, width, style, "│ ")
 
-        def callout(text: str, style: int = 0) -> None:
-            for line in self._wrap_text(text, width - 2):
-                lines.append((f"│ {line}", style))
-
-        callout(status, accent | curses.A_BOLD)
-
+        yield from callout(status, accent | curses.A_BOLD)
         if summary:
-            callout(summary, accent)
-
+            yield from callout(summary, accent)
         if self.tests_expanded:
-            callout("")
-            callout(result.message)
+            yield from callout("")
+            yield from callout(result.message)
             if result.output:
-                callout("")
-                callout(result.output)
-
-        return lines
+                yield from callout("")
+                yield from callout(result.output)
 
     def configure(self) -> None:
         self.screen.nodelay(True)
@@ -139,8 +162,8 @@ class Terminal:
                 curses.start_color()
                 curses.use_default_colors()
 
-                colors = CUSTOM if curses.COLORS >= 256 else BASIC
-                for pair, color in enumerate(colors, 1):
+                for pair, (custom, basic) in PALETTE.items():
+                    color = custom if curses.COLORS >= 256 else basic
                     curses.init_pair(pair, color, -1)
 
     def toggle_tests(self) -> None:
@@ -148,22 +171,14 @@ class Terminal:
 
     def scroll_delta(self, key: int) -> int:
         """Return how many lines to scroll."""
-        if key == curses.KEY_UP:
-            return -1
-
-        if key == curses.KEY_DOWN:
-            return 1
-
-        if key in (curses.KEY_PPAGE, curses.KEY_NPAGE):
-            height, _ = self.screen.getmaxyx()
-            visible_lines = max(1, height - _RESERVED_ROWS)
-
-            if key == curses.KEY_PPAGE:
-                return -visible_lines
-
-            return visible_lines
-
-        return 0
+        height, _ = self.screen.getmaxyx()
+        page = max(1, height - _RESERVED_ROWS)
+        return {
+            curses.KEY_UP: -1,
+            curses.KEY_DOWN: 1,
+            curses.KEY_PPAGE: -page,
+            curses.KEY_NPAGE: page,
+        }.get(key, 0)
 
     def _write(
         self,
@@ -185,63 +200,6 @@ class Terminal:
                     style,
                 )
 
-    def _draw_border(self) -> None:
-        color = curses.color_pair(2)
-        self.screen.attron(color)
-        self.screen.border()
-        self.screen.attroff(color)
-
-    def _draw_title(self, width: int) -> None:
-        style = curses.color_pair(1) | curses.A_BOLD
-
-        title = (
-            f" lenny · {self.course.directory.name} · "
-            f"Exercise {self.course.progress + 1}/"
-            f"{len(self.course.exercises)} "
-        )
-
-        self._write(
-            0,
-            max(2, width - 2 - len(title)),
-            title,
-            width - 4,
-            style,
-        )
-
-    def _draw_body(
-        self,
-        lines: list[tuple[str, int]],
-        width: int,
-    ) -> None:
-        for row, (line, style) in enumerate(lines, 2):
-            self._write(row, 2, line, width - 4, style)
-
-    def _draw_footer(
-        self,
-        height: int,
-        width: int,
-        scroll: int,
-        more: bool,
-    ) -> None:
-        indicator = f"{'↑' if scroll else ''}{'↓' if more else ''}"
-
-        if indicator:
-            self._write(
-                height - 3,
-                2,
-                indicator,
-                width - 4,
-                curses.A_DIM,
-            )
-
-        self._write(
-            height - 2,
-            2,
-            "↑↓:scroll / t:tests / n:next / x:reset / q:quit",
-            width - 4,
-            curses.A_BOLD,
-        )
-
     def draw(self, result: CheckResult, scroll: int, notice: str = "") -> int:
         """Draw one frame and return the clamped scroll offset."""
         height, width = self.screen.getmaxyx()
@@ -252,20 +210,30 @@ class Terminal:
             return scroll
 
         exercise = self.course.exercises[self.course.progress]
-        lines = self._body_lines(result, exercise, width - 4, notice)
+        lines = list(self._body_lines(result, exercise, width - 4, notice))
 
-        available = max(0, height - _RESERVED_ROWS)
+        available = height - _RESERVED_ROWS
         scroll = max(0, min(scroll, len(lines) - available))
 
-        self._draw_border()
-        self._draw_title(width)
-        self._draw_body(lines[scroll : scroll + available], width)
-        self._draw_footer(
-            height,
-            width,
-            scroll,
-            scroll + available < len(lines),
+        self.screen.attron(Color.BORDER.style)
+        self.screen.border()
+        self.screen.attroff(Color.BORDER.style)
+        title = self.title
+        self._write(
+            0,
+            max(2, width - 2 - len(title)),
+            title,
+            width - 4,
+            Color.TITLE.style | curses.A_BOLD,
         )
+        for row, (line, style) in enumerate(lines[scroll : scroll + available], 2):
+            self._write(row, 2, line, width - 4, style)
+        indicator = (
+            f"{'↑' if scroll else ''}{'↓' if scroll + available < len(lines) else ''}"
+        )
+        if indicator:
+            self._write(height - 3, 2, indicator, width - 4, curses.A_DIM)
+        self._write(height - 2, 2, self.FOOTER, width - 4, curses.A_BOLD)
 
         self.screen.refresh()
         return scroll

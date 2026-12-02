@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from codename_lenny.learn.exercise import Exercise
 from codename_lenny.learn.teacher import CheckResult
-from codename_lenny.learn.terminal import Terminal
+from codename_lenny.learn.terminal import Color, Terminal
 
 
 class TerminalTests(unittest.TestCase):
@@ -59,7 +59,7 @@ class TerminalTests(unittest.TestCase):
             directory=Path("course"),
             exercises=[
                 Exercise(instructions="Title\nTask"),
-                Exercise(instructions="Next"),
+                Exercise(instructions="Next\nDo the next task"),
             ],
             progress=0,
         )
@@ -96,23 +96,55 @@ class TerminalTests(unittest.TestCase):
             "codename_lenny.learn.terminal.curses.color_pair",
             side_effect=lambda n: n << 8,
         ):
-            failed = terminal._body_lines(
-                CheckResult("Test for course failed: exit status 1", passed=False),
-                exercise,
-                76,
+            failed = list(
+                terminal._body_lines(
+                    CheckResult("Test for course failed: exit status 1", passed=False),
+                    exercise,
+                    76,
+                )
             )
-            passed = terminal._body_lines(
-                CheckResult("Test for demo failed: once passed.", passed=True),
-                exercise,
-                76,
+            passed = list(
+                terminal._body_lines(
+                    CheckResult("Test for demo failed: once passed.", passed=True),
+                    exercise,
+                    76,
+                )
             )
-            terminal._draw_body(failed, 80)
         self.assertIn(("Title", (1 << 8) | curses.A_BOLD | curses.A_UNDERLINE), failed)
         self.assertIn(("YOUR TASK", (3 << 8) | curses.A_BOLD), failed)
         self.assertIn(("RESOURCES", (3 << 8) | curses.A_BOLD), failed)
         self.assertIn(("│ ✗ Test failed", (4 << 8) | curses.A_BOLD), failed)
         self.assertIn(("│ ✓ Test passed", (5 << 8) | curses.A_BOLD), passed)
-        self.assertEqual(screen.addnstr.call_args_list[0].args[4], failed[0][1])
+
+    def test_single_line_instructions_appear_under_task_heading(self):
+        terminal = Terminal(Mock(), Mock())
+        instructions = "Create the listening endpoint. Implement and test it."
+        with patch("codename_lenny.learn.terminal.curses.color_pair", return_value=0):
+            lines = list(
+                terminal._body_lines(CheckResult("waiting"), Exercise(instructions), 80)
+            )
+        self.assertEqual(
+            lines[:3], [("YOUR TASK", curses.A_BOLD), ("", 0), (instructions, 0)]
+        )
+
+    def test_wrap_preserves_blank_lines_tabs_and_sanitizes_controls(self):
+        self.assertEqual(
+            list(Terminal._wrap_text("a\t!\n\n\x1b", 20)),
+            ["a       !", "", "�"],
+        )
+
+    def test_test_summary_uses_last_error_or_message(self):
+        result = CheckResult(
+            "failed", "ValueError: first\nnoise\n  RuntimeError: last  ", passed=False
+        )
+        self.assertEqual(
+            Terminal._test_summary(result),
+            ("✗ Test failed", "RuntimeError: last", Color.ERROR),
+        )
+        self.assertEqual(
+            Terminal._test_summary(CheckResult("failed", "noise", passed=False)),
+            ("✗ Test failed", "failed", Color.ERROR),
+        )
 
     def test_draw_tiny_screen_preserves_scroll(self):
         screen = Mock()
