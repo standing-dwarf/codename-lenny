@@ -38,7 +38,7 @@ class TeacherTests(unittest.TestCase):
             teacher.lesson.passed = True
             self.assertTrue(teacher.next_exercise())
             self.assertEqual(teacher.lesson.exercise.test, ["second"])
-            self.assertEqual(teacher.lesson.exercise_number, 2)
+            self.assertEqual(teacher.lesson.exercise_number, 1)
             self.assertEqual(
                 (teacher.course.directory / ".progress").read_text(), "1\n"
             )
