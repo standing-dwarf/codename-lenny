@@ -14,7 +14,7 @@ class InitTests(unittest.TestCase):
             project = root / "project"
             project.mkdir()
             skills = project / ".agents" / "skills"
-            for name in ("lenny-create", "lenny-plan"):
+            for name in ("lenny-course", "lenny-design"):
                 source = sources / name
                 (source / "references").mkdir(parents=True)
                 (source / "SKILL.md").write_text(name, encoding="utf-8")
@@ -31,7 +31,7 @@ class InitTests(unittest.TestCase):
                 init(project)
 
             self.assertTrue((project / ".lenny").is_dir())
-            for name in ("lenny-create", "lenny-plan"):
+            for name in ("lenny-course", "lenny-design"):
                 destination = skills / name
                 self.assertEqual((destination / "SKILL.md").read_text(), name)
                 self.assertEqual(
@@ -44,11 +44,11 @@ class InitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             project = Path(temporary)
             sources = project / ".agents" / "skills"
-            for name in ("lenny-create", "lenny-plan"):
+            for name in ("lenny-course", "lenny-design"):
                 source = sources / name
                 source.mkdir(parents=True)
                 (source / "SKILL.md").write_text(name, encoding="utf-8")
             with patch("codename_lenny.init.init.SKILLS", sources):
                 init(project)
-            for name in ("lenny-create", "lenny-plan"):
+            for name in ("lenny-course", "lenny-design"):
                 self.assertEqual((sources / name / "SKILL.md").read_text(), name)

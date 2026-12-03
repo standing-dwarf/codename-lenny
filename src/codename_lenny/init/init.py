@@ -3,7 +3,7 @@ import sysconfig
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[3] / ".agents" / "skills"
-if not (SKILLS / "lenny-create").is_dir():
+if not (SKILLS / "lenny-course").is_dir():
     SKILLS = Path(sysconfig.get_path("data"))
 
 
@@ -13,7 +13,7 @@ def init(directory: Path) -> None:
     skills = directory / ".agents" / "skills"
     skills.mkdir(parents=True, exist_ok=True)
 
-    for name in ("lenny-create", "lenny-plan"):
+    for name in ("lenny-course", "lenny-design"):
         source = SKILLS / name
         destination = skills / name
         if destination.parent.resolve() / destination.name == source.resolve():
