@@ -13,7 +13,7 @@ def init(directory: Path) -> None:
     skills = directory / ".agents" / "skills"
     skills.mkdir(parents=True, exist_ok=True)
 
-    for name in ("lenny-course", "lenny-design"):
+    for name in ("lenny-course", "lenny-design", "lenny-understand"):
         source = SKILLS / name
         destination = skills / name
         if destination.parent.resolve() / destination.name == source.resolve():
