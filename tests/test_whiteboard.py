@@ -1,10 +1,11 @@
 import curses
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from codename_lenny.learn.course import Course
 from codename_lenny.learn.exercise import Exercise
-from codename_lenny.learn.lesson import Lesson
 from codename_lenny.learn.whiteboard import Whiteboard
 
 
@@ -23,35 +24,41 @@ class WhiteboardTests(unittest.TestCase):
         self.screen = Mock()
         self.screen.getmaxyx.return_value = (30, 80)
         self.whiteboard = Whiteboard(self.screen)
-        course = Mock(
-            directory=Path("course"),
-            progress=0,
-            exercises=[Exercise(instructions="Write code", resources=["reference"])],
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        course_dir = Path(directory.name) / ".lenny" / "course"
+        course_dir.mkdir(parents=True)
+        (course_dir / "course.toml").write_text(
+            '[[exercises]]\ninstructions = "Write code"\nresources = ["reference"]\n'
         )
-        self.lesson = Lesson(course, message="Running")
+        with patch(
+            "codename_lenny.learn.course.Path.cwd", return_value=Path(directory.name)
+        ):
+            self.course = Course("course")
+        self.course.message = "Running"
 
     def written(self):
         return [entry.args[2] for entry in self.screen.addnstr.call_args_list]
 
     def test_draws_task_resources_and_test_feedback(self):
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
         self.assertIn("Write code", self.written())
         self.assertIn("- reference", self.written())
         self.assertIn("│ Running", self.written())
         self.assertTrue(any("course · Exercise 1/1" in line for line in self.written()))
 
         self.screen.addnstr.reset_mock()
-        self.lesson.passed = True
-        self.whiteboard.draw(self.lesson)
+        self.course.passed = True
+        self.whiteboard.draw(self.course)
         self.assertIn("│ ✓ Test passed", self.written())
 
         self.screen.addnstr.reset_mock()
-        self.lesson.passed = False
-        self.lesson.message = "exit status 1"
-        self.lesson.output = "ValueError: first\nRuntimeError: last\nraw\x1b output"
-        self.lesson.notice = "Pass first"
+        self.course.passed = False
+        self.course.message = "exit status 1"
+        self.course.output = "ValueError: first\nRuntimeError: last\nraw\x1b output"
+        self.course.notice = "Pass first"
         self.whiteboard.toggle_tests()
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
         self.assertIn("Pass first", self.written())
         self.assertIn("│ ✗ Test failed", self.written())
         self.assertIn("│ RuntimeError: last", self.written())
@@ -59,29 +66,29 @@ class WhiteboardTests(unittest.TestCase):
         self.assertFalse(any("\x1b" in line for line in self.written()))
 
         self.screen.addnstr.reset_mock()
-        self.lesson.notice = ""
-        self.whiteboard.draw(self.lesson)
+        self.course.notice = ""
+        self.whiteboard.draw(self.course)
         self.assertNotIn("Pass first", self.written())
 
     def test_exercise_number_is_one_indexed(self):
-        self.lesson.course.exercises.append(Exercise(instructions="Second exercise"))
-        self.lesson.course.progress = 1
+        self.course.exercises.append(Exercise(instructions="Second exercise"))
+        self.course.progress = 1
 
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
 
         self.assertIn("Second exercise", self.written())
         self.assertTrue(any("course · Exercise 2/2" in line for line in self.written()))
 
     def test_scroll_and_reset(self):
         self.screen.getmaxyx.return_value = (10, 40)
-        self.lesson.output = "\n".join(f"line {number}" for number in range(20))
+        self.course.output = "\n".join(f"line {number}" for number in range(20))
         self.whiteboard.toggle_tests()
         self.whiteboard.scroll_key(curses.KEY_NPAGE)
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
         self.assertGreater(self.whiteboard.scroll, 0)
         self.assertTrue(any("↑" in line for line in self.written()))
         self.whiteboard.scroll = 999
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
         self.assertLess(self.whiteboard.scroll, 999)
         self.whiteboard.reset()
         self.assertEqual(self.whiteboard.scroll, 0)
@@ -89,9 +96,9 @@ class WhiteboardTests(unittest.TestCase):
 
     def test_wraps_output_and_sanitizes_controls(self):
         self.screen.getmaxyx.return_value = (30, 20)
-        self.lesson.output = "a" * 30 + "\x1b"
+        self.course.output = "a" * 30 + "\x1b"
         self.whiteboard.toggle_tests()
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
         self.assertIn("│ " + "a" * 14, self.written())
         self.assertIn("│ aa�", self.written())
         self.assertEqual(
@@ -119,7 +126,7 @@ class WhiteboardTests(unittest.TestCase):
     def test_tiny_screen_and_rejected_writes_are_safe(self):
         self.screen.getmaxyx.return_value = (3, 10)
         self.whiteboard.scroll = 5
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
         self.assertEqual(self.whiteboard.scroll, 5)
         self.screen.addnstr.assert_not_called()
         self.screen.refresh.assert_called_once_with()
@@ -127,6 +134,6 @@ class WhiteboardTests(unittest.TestCase):
         self.screen.reset_mock()
         self.screen.getmaxyx.return_value = (30, 80)
         self.screen.addnstr.side_effect = curses.error("write failed")
-        self.whiteboard.draw(self.lesson)
+        self.whiteboard.draw(self.course)
         self.assertGreater(self.screen.addnstr.call_count, 1)
         self.screen.refresh.assert_called_once_with()

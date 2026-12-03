@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from codename_lenny.learn.course import Course
 from codename_lenny.learn.learn import _interact, learn
-from codename_lenny.learn.teacher import Teacher
 
 
 class LearnTests(unittest.TestCase):
@@ -48,15 +48,15 @@ class LearnTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with patch("codename_lenny.learn.course.Path.cwd", return_value=root):
-                teacher = Teacher("example")
+                teacher = Course("example")
 
             def pass_test():
                 teacher.checked_snapshot = teacher.snapshot()
-                teacher.lesson.passed = True
+                teacher.passed = True
 
             lessons = []
             with (
-                patch("codename_lenny.learn.learn.Teacher", return_value=teacher),
+                patch("codename_lenny.learn.learn.Course", return_value=teacher),
                 patch("codename_lenny.learn.learn.Whiteboard") as whiteboard,
                 patch.object(teacher, "poll", side_effect=pass_test),
             ):
@@ -89,15 +89,15 @@ class LearnTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with patch("codename_lenny.learn.course.Path.cwd", return_value=root):
-                teacher = Teacher("example")
+                teacher = Course("example")
 
             def poll():
-                if teacher.lesson.notice:
+                if teacher.notice:
                     teacher.checked_snapshot = teacher.snapshot()
-                    teacher.lesson.passed = True
+                    teacher.passed = True
 
             with (
-                patch("codename_lenny.learn.learn.Teacher", return_value=teacher),
+                patch("codename_lenny.learn.learn.Course", return_value=teacher),
                 patch("codename_lenny.learn.learn.Whiteboard") as whiteboard,
                 patch.object(teacher, "poll", side_effect=poll),
                 patch.object(teacher, "stop", wraps=teacher.stop) as stop,
@@ -109,14 +109,14 @@ class LearnTests(unittest.TestCase):
             self.assertEqual(display.draw.call_count, 2)
             display.reset.assert_not_called()
             stop.assert_called_once_with()
-            self.assertEqual(teacher.course.progress, 0)
+            self.assertEqual(teacher.progress, 0)
             self.assertFalse((course / ".progress").exists())
 
     def test_interaction_stops_teacher_on_failure(self):
         for failure in ("setup", "poll", "draw", "parse_key"):
             with (
                 self.subTest(failure=failure),
-                patch("codename_lenny.learn.learn.Teacher") as teacher,
+                patch("codename_lenny.learn.learn.Course") as teacher,
                 patch("codename_lenny.learn.learn.Whiteboard") as whiteboard,
             ):
                 if failure == "setup":

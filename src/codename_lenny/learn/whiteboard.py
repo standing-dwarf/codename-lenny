@@ -14,7 +14,7 @@ from codename_lenny.learn.color import (
     SUCCESS,
     Color,
 )
-from codename_lenny.learn.lesson import Lesson
+from codename_lenny.learn.course import Course
 
 # Border, top padding, scroll indicator, footer, and bottom border.
 _RESERVED_ROWS = 5
@@ -46,8 +46,8 @@ class Whiteboard:
                 for color in PALETTE:
                     color.configure()
 
-    def draw(self, lesson: Lesson) -> None:
-        """Draw one frame of the current lesson."""
+    def draw(self, course: Course) -> None:
+        """Draw one frame of the current course."""
         height, width = self.screen.getmaxyx()
         self.screen.erase()
 
@@ -57,10 +57,10 @@ class Whiteboard:
 
         body_width = width - 4
         visible_rows = height - _RESERVED_ROWS
-        lines = list(self._body_lines(lesson, body_width))
+        lines = list(self._body_lines(course, body_width))
         self.scroll = max(0, min(self.scroll, len(lines) - visible_rows))
 
-        self._draw_border(lesson, width)
+        self._draw_border(course, width)
         for row, (line, style) in enumerate(
             lines[self.scroll : self.scroll + visible_rows], 2
         ):
@@ -68,30 +68,30 @@ class Whiteboard:
         self._draw_footer(height, width, len(lines), visible_rows)
         self.screen.refresh()
 
-    def _body_lines(self, lesson: Lesson, width: int) -> Iterator[Line]:
+    def _body_lines(self, course: Course, width: int) -> Iterator[Line]:
         heading = SECONDARY.style | curses.A_BOLD
 
         yield from self._styled_lines("YOUR TASK", width, heading)
         yield "", DEFAULT
-        yield from self._styled_lines(lesson.exercise.instructions.strip(), width)
+        yield from self._styled_lines(course.exercise.instructions.strip(), width)
         yield "", DEFAULT
         yield "", DEFAULT
 
-        if lesson.exercise.resources:
+        if course.exercise.resources:
             yield from self._styled_lines("RESOURCES", width, heading)
             yield "", DEFAULT
-            for resource in lesson.exercise.resources:
+            for resource in course.exercise.resources:
                 yield from self._styled_lines(f"- {resource}", width)
 
         yield "", DEFAULT
         yield "", DEFAULT
-        if lesson.notice:
-            yield from self._styled_lines(lesson.notice, width, heading)
+        if course.notice:
+            yield from self._styled_lines(course.notice, width, heading)
             yield "", DEFAULT
-        yield from self._test_lines(lesson, width)
+        yield from self._test_lines(course, width)
 
-    def _test_lines(self, lesson: Lesson, width: int) -> Iterator[Line]:
-        status, summary, color = self._test_summary(lesson)
+    def _test_lines(self, course: Course, width: int) -> Iterator[Line]:
+        status, summary, color = self._test_summary(course)
         accent = color.style
         prefix = "│ "
 
@@ -100,31 +100,31 @@ class Whiteboard:
             yield from self._styled_lines(summary, width, accent, prefix)
         if self.tests_expanded:
             yield from self._styled_lines("", width, prefix=prefix)
-            yield from self._styled_lines(lesson.message, width, prefix=prefix)
-            if lesson.output:
+            yield from self._styled_lines(course.message, width, prefix=prefix)
+            if course.output:
                 yield from self._styled_lines("", width, prefix=prefix)
-                yield from self._styled_lines(lesson.output, width, prefix=prefix)
+                yield from self._styled_lines(course.output, width, prefix=prefix)
 
     @staticmethod
-    def _test_summary(lesson: Lesson) -> tuple[str, str, Color]:
-        if lesson.passed is None:
-            return lesson.message, "", SECONDARY
-        if lesson.passed:
+    def _test_summary(course: Course) -> tuple[str, str, Color]:
+        if course.passed is None:
+            return course.message, "", SECONDARY
+        if course.passed:
             return "✓ Test passed", "All checks passed.", SUCCESS
 
-        for line in reversed(lesson.output.splitlines()):
+        for line in reversed(course.output.splitlines()):
             line = line.strip()
             if re.match(r"^[\w.]+(?:Error|Exception|Failure):", line):
                 return "✗ Test failed", line, ERROR
-        return "✗ Test failed", lesson.message, ERROR
+        return "✗ Test failed", course.message, ERROR
 
-    def _draw_border(self, lesson: Lesson, width: int) -> None:
+    def _draw_border(self, course: Course, width: int) -> None:
         self.screen.attron(MUTED.style)
         self.screen.border()
         self.screen.attroff(MUTED.style)
         title = (
-            f" lenny · {lesson.course_name} · "
-            f"Exercise {lesson.exercise_number}/{lesson.exercise_count} "
+            f" lenny · {course.course_name} · "
+            f"Exercise {course.exercise_number}/{course.exercise_count} "
         )
         self._write(
             0,
