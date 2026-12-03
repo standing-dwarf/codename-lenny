@@ -13,6 +13,9 @@ lenny = "codename_lenny:main"
 requires = ["uv_build>=0.11.6,<0.12.0"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+data = { data = ".agents/skills" }
+
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
 
