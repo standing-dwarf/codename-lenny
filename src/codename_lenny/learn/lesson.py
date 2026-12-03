@@ -20,7 +20,7 @@ class Lesson:
 
     @property
     def exercise_number(self) -> int:
-        return self.course.progress
+        return self.course.progress + 1
 
     @property
     def exercise_count(self) -> int:

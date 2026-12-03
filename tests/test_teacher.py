@@ -38,13 +38,20 @@ class TeacherTests(unittest.TestCase):
             teacher.lesson.passed = True
             self.assertTrue(teacher.next_exercise())
             self.assertEqual(teacher.lesson.exercise.test, ["second"])
-            self.assertEqual(teacher.lesson.exercise_number, 1)
+            self.assertEqual(teacher.lesson.exercise_number, 2)
             self.assertEqual(
                 (teacher.course.directory / ".progress").read_text(), "1\n"
             )
             self.assertIsNone(teacher.lesson.passed)
             self.assertFalse(teacher.next_exercise())
-            self.assertEqual(teacher.lesson.notice, "Already at the last exercise.")
+            self.assertIn("Pass the current exercise", teacher.lesson.notice)
+            teacher.checked_snapshot = teacher.snapshot()
+            teacher.lesson.passed = True
+            self.assertTrue(teacher.next_exercise())
+            self.assertEqual(teacher.course.progress, 1)
+            self.assertEqual(
+                (teacher.course.directory / ".progress").read_text(), "1\n"
+            )
 
             teacher.reset_exercise()
             self.assertEqual(teacher.lesson.exercise.test, ["first"])

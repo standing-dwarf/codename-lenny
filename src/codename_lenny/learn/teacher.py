@@ -58,15 +58,13 @@ class Teacher:
         self.next_scan = 0.0
 
     def next_exercise(self) -> bool:
-        position = self.course.progress + 1
-        if position >= len(self.course.exercises):
-            self.lesson.notice = "Already at the last exercise."
-            return False
         if not self.current_test_passed():
             self.lesson.notice = "Pass the current exercise test before continuing."
             return False
-        self.course.save_progress(position)
-        self._reset_test()
+        position = self.course.progress + 1
+        if position < len(self.course.exercises):
+            self.course.save_progress(position)
+            self._reset_test()
         return True
 
     def reset_exercise(self) -> None:

@@ -79,6 +79,39 @@ class LearnTests(unittest.TestCase):
             self.assertEqual(display.reset.call_count, 2)
             self.assertEqual((course / ".progress").read_text(), "0\n")
 
+    def test_next_on_final_exercise_requires_a_pass_then_quits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            course = root / ".lenny" / "example"
+            course.mkdir(parents=True)
+            (course / "course.toml").write_text(
+                '[[exercises]]\ninstructions = "Congratulations"\n',
+                encoding="utf-8",
+            )
+            with patch("codename_lenny.learn.course.Path.cwd", return_value=root):
+                teacher = Teacher("example")
+
+            def poll():
+                if teacher.lesson.notice:
+                    teacher.checked_snapshot = teacher.snapshot()
+                    teacher.lesson.passed = True
+
+            with (
+                patch("codename_lenny.learn.learn.Teacher", return_value=teacher),
+                patch("codename_lenny.learn.learn.Whiteboard") as whiteboard,
+                patch.object(teacher, "poll", side_effect=poll),
+                patch.object(teacher, "stop", wraps=teacher.stop) as stop,
+            ):
+                display = whiteboard.return_value
+                display.parse_key.side_effect = [ord("n"), ord("n")]
+                self.assertEqual(_interact(Mock(), "example"), 0)
+
+            self.assertEqual(display.draw.call_count, 2)
+            display.reset.assert_not_called()
+            stop.assert_called_once_with()
+            self.assertEqual(teacher.course.progress, 0)
+            self.assertFalse((course / ".progress").exists())
+
     def test_interaction_stops_teacher_on_failure(self):
         for failure in ("setup", "poll", "draw", "parse_key"):
             with (

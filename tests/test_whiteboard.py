@@ -38,7 +38,7 @@ class WhiteboardTests(unittest.TestCase):
         self.assertIn("Write code", self.written())
         self.assertIn("- reference", self.written())
         self.assertIn("│ Running", self.written())
-        self.assertTrue(any("course · Exercise 0/1" in line for line in self.written()))
+        self.assertTrue(any("course · Exercise 1/1" in line for line in self.written()))
 
         self.screen.addnstr.reset_mock()
         self.lesson.passed = True
@@ -63,14 +63,14 @@ class WhiteboardTests(unittest.TestCase):
         self.whiteboard.draw(self.lesson)
         self.assertNotIn("Pass first", self.written())
 
-    def test_exercise_number_tracks_zero_indexed_progress(self):
+    def test_exercise_number_is_one_indexed(self):
         self.lesson.course.exercises.append(Exercise(instructions="Second exercise"))
         self.lesson.course.progress = 1
 
         self.whiteboard.draw(self.lesson)
 
         self.assertIn("Second exercise", self.written())
-        self.assertTrue(any("course · Exercise 1/2" in line for line in self.written()))
+        self.assertTrue(any("course · Exercise 2/2" in line for line in self.written()))
 
     def test_scroll_and_reset(self):
         self.screen.getmaxyx.return_value = (10, 40)

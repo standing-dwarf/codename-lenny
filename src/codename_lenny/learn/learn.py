@@ -28,7 +28,12 @@ def _interact(screen: curses.window, slug: str) -> int:
             elif key == ord("t"):
                 whiteboard.toggle_tests()
             elif key == ord("n"):
+                last_exercise = (
+                    teacher.lesson.exercise_number == teacher.lesson.exercise_count
+                )
                 if teacher.next_exercise():
+                    if last_exercise:
+                        return 0
                     whiteboard.reset()
             elif key == ord("x"):
                 teacher.reset_exercise()
