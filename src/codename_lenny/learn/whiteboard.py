@@ -189,7 +189,8 @@ class Whiteboard:
     def parse_key(self) -> int | None:
         key = self.screen.getch()
         if key == curses.KEY_MOUSE:
-            curses.getmouse()
+            with suppress(curses.error):
+                curses.getmouse()
             return None
         return None if key == -1 else key
 

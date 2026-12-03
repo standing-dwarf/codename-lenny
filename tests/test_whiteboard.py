@@ -106,6 +106,16 @@ class WhiteboardTests(unittest.TestCase):
             self.assertEqual(self.whiteboard.parse_key(), curses.KEY_DOWN)
         getmouse.assert_called_once_with()
 
+    def test_parse_key_ignores_mouse_event_without_data(self):
+        self.screen.getch.side_effect = [curses.KEY_MOUSE, curses.KEY_DOWN]
+        with patch(
+            "codename_lenny.learn.whiteboard.curses.getmouse",
+            side_effect=curses.error("getmouse() returned ERR"),
+        ) as getmouse:
+            self.assertIsNone(self.whiteboard.parse_key())
+            self.assertEqual(self.whiteboard.parse_key(), curses.KEY_DOWN)
+        getmouse.assert_called_once_with()
+
     def test_tiny_screen_and_rejected_writes_are_safe(self):
         self.screen.getmaxyx.return_value = (3, 10)
         self.whiteboard.scroll = 5
